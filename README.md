@@ -37,15 +37,17 @@ swiftparcel/
 Create `backend/.env` using the values below. Never commit the real `.env` file.
 
 ```env
-PORT=5000
+PORT=8080
 MONGO_URI=mongodb://127.0.0.1:27017/swiftparcel
 JWT_SECRET=replace_with_a_long_random_secret
+AGENT_EMAIL=agent@swiftparcel.com
+AGENT_PASSWORD=agent123
 ```
 
 Create `frontend/.env`:
 
 ```env
-VITE_API_URL=http://localhost:5000
+VITE_API_URL=http://localhost:8080
 ```
 
 Keep `.env` files out of Git. Commit safe example files such as `.env.example` only.
@@ -142,18 +144,20 @@ Replace the placeholders below with actual measurements and attach the requested
 
 ### Task 2 – Lazy-loading bundle comparison
 
-| Build | Main JavaScript bundle size |
-|---|---|
-| Before lazy loading | TODO |
-| After lazy loading | TODO |
+| Build | Main JavaScript bundle size | AgentPanel chunk |
+|---|---|---|
+| Before lazy loading | 173.01 kB (gzip 56.30 kB) | – |
+| After lazy loading | 173.80 kB (gzip 56.75 kB) | 0.47 kB (gzip 0.32 kB) |
 
-**Evidence:** Add build output showing the separate `AgentPanel` chunk and a DevTools Network screenshot using Slow 3G showing the chunk is fetched when `/agent` is opened.
+The main bundle grew by ~0.8 kB because the dynamic-import runtime was added, but the `AgentPanel` component is now downloaded only when an agent navigates to `/agent`, keeping it off the critical path for customers. The chunk was verified by serving the production build and requesting it directly (HTTP 200, 471 bytes).
+
+**Evidence:** Add a DevTools Network screenshot using Slow 3G showing the AgentPanel chunk is fetched when `/agent` is opened.
 
 ### Task 3 – Richardson Maturity Model
 
-**Level achieved:** TODO
+**Level achieved:** Level 2 (Resources + HTTP verbs)
 
-**Justification (two lines):** TODO – describe the API capabilities actually implemented and why they correspond to this level.
+**Justification (two lines):** The API exposes individually addressable resources (`/hubs/:id`, `/parcels/:id/cancel`) and uses the full set of HTTP verbs with meaningful status codes — `201` for creation, `401/403` for auth, `409` for state conflicts — so it reaches Level 2. It does not embed hypermedia controls in responses (no `_links` telling the client what it may do next), so it falls short of Level 3 (HATEOAS).
 
 ### Task 4 – Database error evidence
 

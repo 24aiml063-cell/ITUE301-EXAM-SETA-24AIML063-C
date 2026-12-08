@@ -1,0 +1,8 @@
+// Small helper for structured JSON errors from anywhere in the app.
+export class HttpError extends Error {
+  constructor(status, message, details) {
+    super(message);
+    this.status = status;
+    if (details) this.details = details;
+  }
+}
