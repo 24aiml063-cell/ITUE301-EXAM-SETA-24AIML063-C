@@ -45,6 +45,8 @@ export function AuthProvider({ children }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+// Separate file keeps non-component exports away from the context component,
+// satisfying Vite Fast Refresh requirements.
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used inside an AuthProvider');

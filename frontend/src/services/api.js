@@ -34,6 +34,7 @@ async function request(path, { method = 'GET', token, body } = {}) {
 
 export const api = {
   login: (payload) => request('/api/v1/auth/login', { method: 'POST', body: payload }),
+  register: (payload) => request('/api/v1/auth/register', { method: 'POST', body: payload }),
   bookParcel: (token, payload) => request('/api/v1/parcels', { method: 'POST', token, body: payload }),
   myParcels: (token) => request('/api/v1/parcels/my', { token }),
   cancelParcel: (token, id) => request(`/api/v1/parcels/${id}/cancel`, { method: 'PATCH', token }),
