@@ -18,11 +18,13 @@ export async function bookParcel(req, res, next) {
     const { originHub, destinationCity, weightKg, serviceType } = req.body;
     // Client-provided charge is deliberately ignored; the server calculates it.
 
-    // 1. Resolve and verify the origin hub (accept id, name or city).
-    const key = String(originHub);
-    const hub = await Hub.findOne({
-      $or: [{ _id: /^[a-f\d]{24}$/i.test(key) ? key : null }, { name: key }, { city: key }],
-    });
+    // 1. Resolve and verify the origin hub (accept id, name or city — case-insensitive).
+    const key = String(originHub).trim();
+    const hub = await Hub.findOne(
+      /^[a-f\d]{24}$/i.test(key)
+        ? { _id: key }
+        : { $or: [{ name: { $regex: `^${key}$`, $options: 'i' } }, { city: { $regex: `^${key}$`, $options: 'i' } }] }
+    );
 
     if (!hub) {
       return res.status(400).json({

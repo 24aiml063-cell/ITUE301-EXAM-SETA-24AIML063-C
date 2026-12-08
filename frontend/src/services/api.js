@@ -38,4 +38,9 @@ export const api = {
   bookParcel: (token, payload) => request('/api/v1/parcels', { method: 'POST', token, body: payload }),
   myParcels: (token) => request('/api/v1/parcels/my', { token }),
   cancelParcel: (token, id) => request(`/api/v1/parcels/${id}/cancel`, { method: 'PATCH', token }),
+  // Agent endpoints
+  listHubs: (token) => request('/api/v1/hubs', { token }),
+  updateHub: (token, id, patch) => request(`/api/v1/hubs/${id}`, { method: 'PATCH', token, body: patch }),
+  updateParcelStatus: (token, id, status) =>
+    request(`/api/v1/parcels/${id}/status`, { method: 'PATCH', token, body: { status } }),
 };
