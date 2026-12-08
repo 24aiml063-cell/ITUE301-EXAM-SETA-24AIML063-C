@@ -41,7 +41,7 @@ PORT=8080
 MONGO_URI=mongodb://127.0.0.1:27017/swiftparcel
 JWT_SECRET=replace_with_a_long_random_secret
 AGENT_EMAIL=agent@swiftparcel.com
-AGENT_PASSWORD=agent123
+AGENT_PASSWORD=SwiftAgent@2024
 ```
 
 Create `frontend/.env`:
@@ -263,7 +263,7 @@ The examination requires a **public** repository. Your provided repository is:
 ITUE301-SETA-24AIML063-C
 ```
 
-Repository URL: https://github.com/24aiml063-cell/ITUE301-SETA-24AIML063-C
+Repository URL: https://github.com/24aiml063-cell/ITUE301-EXAM-SETA-24AIML063-C
 
 **Submission note:** The question paper specifies the naming pattern `itue301-exam-[roll-number]-[batch]`. Your supplied repository has a different name; confirm that the examiner accepts the existing repository name.
 
@@ -309,5 +309,5 @@ Submit both items through the faculty-provided Google Form before the deadline:
 
 - Roll number: **24AIML063**
 - Batch: **C**
-- GitHub repository URL: https://github.com/24aiml063-cell/ITUE301-SETA-24AIML063-C
-- Final commit SHA: TODO (fill in after the final push)
+- GitHub repository URL: https://github.com/24aiml063-cell/ITUE301-EXAM-SETA-24AIML063-C
+- Final commit SHA: `fea1a6bb5a1f1f296d619a9376571aa3672a0f56`
