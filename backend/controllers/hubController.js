@@ -1,16 +1,37 @@
 import Hub from '../models/Hub.js';
+import appCache from '../cache/appCache.js';
 
-// GET /api/v1/hubs — public list of hubs.
+const HUBS_CACHE_KEY = 'hubs:all';
+const HUBS_TTL_SECONDS = 60;
+
+// GET /api/v1/hubs — public, cached for 60 seconds.
+// X-Cache: MISS  -> data served fresh from MongoDB.
+// X-Cache: HIT   -> data served from the in-memory cache.
 export async function listHubs(req, res, next) {
   try {
+    const started = process.hrtime.bigint();
+
+    const cached = appCache.get(HUBS_CACHE_KEY);
+    if (cached) {
+      const ms = Number(process.hrtime.bigint() - started) / 1e6;
+      console.log(`[cache] HIT  hubs:all (${ms.toFixed(2)}ms)`);
+      res.set('X-Cache', 'HIT');
+      return res.status(200).json({ success: true, data: cached });
+    }
+
     const hubs = await Hub.find().lean();
+    appCache.set(HUBS_CACHE_KEY, hubs, HUBS_TTL_SECONDS);
+
+    const ms = Number(process.hrtime.bigint() - started) / 1e6;
+    console.log(`[cache] MISS hubs:all (${ms.toFixed(2)}ms, from MongoDB)`);
+    res.set('X-Cache', 'MISS');
     res.status(200).json({ success: true, data: hubs });
   } catch (err) {
     next(err);
   }
 }
 
-// PATCH /api/v1/hubs/:id — agent-only hub updates (isOperational/capacity fields).
+// PATCH /api/v1/hubs/:id — agent-only hub updates, invalidates the hub cache.
 export async function updateHub(req, res, next) {
   try {
     const patch = {};
@@ -64,6 +85,10 @@ export async function updateHub(req, res, next) {
         error: { code: 404, message: `Hub ${req.params.id} not found` },
       });
     }
+
+    // Invalidate the cached hub list so the next GET /hubs is a MISS.
+    appCache.del('hubs:all');
+    console.log('[cache] INVALIDATED hubs:all (hub updated)');
 
     res.status(200).json({ success: true, data: hub });
   } catch (err) {

@@ -5,6 +5,7 @@ import { connectDB } from './config/db.js';
 import { requestLogger } from './middleware/requestLogger.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandlers.js';
 import { seed } from './seed.js';
+import { registerNotificationListener } from './listeners/notificationListener.js';
 
 import authRoutes from './routes/authRoutes.js';
 import hubRoutes from './routes/hubRoutes.js';
@@ -32,6 +33,7 @@ app.use(errorHandler);
 
 await connectDB(MONGO_URI);
 await seed();
+registerNotificationListener(); // registered exactly once at startup
 
 app.listen(PORT, () => {
   console.log(`SwiftParcel API listening on http://localhost:${PORT}`);

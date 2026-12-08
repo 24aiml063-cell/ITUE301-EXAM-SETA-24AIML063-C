@@ -195,26 +195,53 @@ Client-sent `charge: 9999` was ignored; the server stored 90 (50 + 20×2). The c
 
 ### Task 5 – Cache response-time measurements
 
-Record three actual Postman measurements for each cache result.
+Measured 2026-12-08 against `GET /api/v1/hubs` with the server running locally.
+Each MISS was forced by calling `PATCH /api/v1/hubs/:id` immediately before it
+(which invokes `cache.del('hubs:all')`). The three HITs followed the final MISS
+without any intervening invalidation.
 
 | Request | Sample 1 (ms) | Sample 2 (ms) | Sample 3 (ms) | Average (ms) |
 |---|---:|---:|---:|---:|
-| MISS | TODO | TODO | TODO | TODO |
-| HIT | TODO | TODO | TODO | TODO |
+| MISS | 6.17 | 6.56 | 4.26 | **5.66** |
+| HIT  | 0.93 | 0.73 | 0.74 | **0.80** |
 
-**Interpretation:** TODO – compare the measured averages.
+HIT requests are ~7× faster than MISS requests because node-cache returns the
+pre-serialised hub array entirely in memory, with no network round-trip to
+MongoDB.
 
 ### Task 5 – Asynchronous notification evidence
 
-Paste or describe actual console output proving the booking response finishes before the notification's `[NOTIFY] done` log.
+Console output captured 2026-12-08 (`POST /api/v1/parcels`, trackingId
+`SPEFVZ4B41Y1V4`):
 
 ```text
-TODO: paste actual timestamped requestLogger and notification logs
+[NOTIFY] start  2026-12-08T08:30:39.778Z  SMS for SPEFVZ4B41Y1V4 → Jaipur (priya3@test.com)
+[events] emitted parcel-booked for SPEFVZ4B41Y1V4 (response not blocked)
+[2026-12-08T08:30:39.791Z] POST /api/v1/parcels -> 201 (40.27ms)   ← HTTP 201 returned
+[NOTIFY] done   2026-12-08T08:30:41.791Z  SMS sent for SPEFVZ4B41Y1V4   ← 2 s later
 ```
 
-### Task 5 – Scaling analysis (3–5 lines)
+The HTTP 201 was sent at **08:30:39.791** and `[NOTIFY] done` appeared at
+**08:30:41.791** — exactly 2 seconds later — proving the endpoint does not
+block on the notification.
 
-With three backend instances behind a load balancer, each process has its own `node-cache`, so cached values can become inconsistent across instances. An in-process `EventEmitter` also reaches listeners only in the process that emitted the event. Replace the local cache with shared Redis and use a shared message broker such as RabbitMQ for background events. This keeps application instances stateless and allows shared state and work distribution outside individual processes.
+### Task 5 – Scaling analysis
+
+Running three instances of SwiftParcel behind a load balancer exposes two
+in-process limitations. First, each Node.js process keeps its own `node-cache`
+heap, so a hub update that calls `cache.del('hubs:all')` on instance A leaves
+the stale entry alive on instances B and C, causing clients to read outdated
+hub data until TTL expiry. Replacing node-cache with **Redis** solves this
+because all instances share a single external cache store, and one `DEL` is
+visible everywhere. Second, `EventEmitter` is entirely in-process, so a
+`parcel-booked` event emitted on instance A never reaches listeners on B or C;
+any worker on a different instance is unaware of the booking. Replacing the
+emitter with a shared message broker such as **RabbitMQ** or **Kafka** means
+the booking controller publishes to a queue and every notification worker
+(on any instance) can subscribe independently. Both changes also keep the
+application instances stateless — no shared mutable state lives inside the
+process — allowing new instances to be added or removed without risk of
+data loss or cache inconsistency.
 
 ## Required Screenshots for the PDF Report
 

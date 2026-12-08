@@ -1,6 +1,7 @@
 import Parcel, { calculateCharge, generateTrackingId, NEXT_STATUS } from '../models/Parcel.js';
 import Hub from '../models/Hub.js';
 import Customer from '../models/Customer.js';
+import parcelEvents from '../events/parcelEvents.js';
 
 function parcelJSON(p) {
   const o = p.toObject ? p.toObject() : p;
@@ -62,6 +63,20 @@ export async function bookParcel(req, res, next) {
       }
     }
 
+    // 5. Resolve the customer's email for the async notification.
+    const customer = await Customer.findById(req.user.id).lean();
+    const customerEmail = customer?.email ?? 'unknown@swiftparcel.com';
+
+    // 6. Emit parcel-booked — the notification listener runs asynchronously
+    //    and the HTTP 201 response is sent WITHOUT waiting for it.
+    parcelEvents.emit('parcel-booked', {
+      trackingId: parcel.trackingId,
+      destinationCity,
+      customerEmail,
+    });
+    console.log(`[events] emitted parcel-booked for ${parcel.trackingId} (response not blocked)`);
+
+    // 7. Respond immediately — do NOT await the notification.
     res.status(201).json({
       success: true,
       data: {
