@@ -18,7 +18,8 @@ async function request(path, { method = 'GET', token, body } = {}) {
     let message = `Request failed with status ${res.status}`;
     try {
       const data = await res.json();
-      message = data.message || data.error || message;
+      // Backend returns { success: false, error: { code, message } }
+      message = data?.error?.message || data?.message || message;
     } catch {
       /* non-JSON error body */
     }
@@ -26,7 +27,9 @@ async function request(path, { method = 'GET', token, body } = {}) {
     err.status = res.status;
     throw err;
   }
-  return res.json();
+  const json = await res.json();
+  // Backend wraps every success in { success: true, data: ... }
+  return json.data !== undefined ? json.data : json;
 }
 
 export const api = {

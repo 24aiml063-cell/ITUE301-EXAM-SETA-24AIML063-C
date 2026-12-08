@@ -24,12 +24,12 @@ export function AuthProvider({ children }) {
   }, [token, customer]);
 
   const login = async (credentials) => {
+    // api.login returns the unwrapped data: { token, customer }
     const data = await api.login(credentials);
-    // Expected response: { token, customer: { id, name, email, role } }
     const cust = data.customer ?? data.user ?? null;
     setToken(data.token ?? data.accessToken ?? null);
     setCustomer(cust);
-    return data;
+    return data;  // { token, customer: { id, name, email, role } }
   };
 
   const logout = () => {

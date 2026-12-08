@@ -17,7 +17,8 @@ export default function LoginPage() {
     setBusy(true);
     try {
       const data = await login({ email, password });
-      const role = data?.customer?.role ?? data?.user?.role;
+      // data = { token, customer: { id, name, email, role } }
+      const role = data?.customer?.role ?? data?.role;
       navigate(role === 'agent' ? '/agent' : '/book');
     } catch (err) {
       setError(err.message || 'Login failed');

@@ -17,7 +17,8 @@ export default function MyParcelsPage() {
     setError('');
     try {
       const data = await api.myParcels(token);
-      setParcels(Array.isArray(data) ? data : data.parcels ?? []);
+      // api returns the unwrapped data which is the parcels array directly
+      setParcels(Array.isArray(data) ? data : []);
     } catch (err) {
       if (err.status === 401) {
         logout();
