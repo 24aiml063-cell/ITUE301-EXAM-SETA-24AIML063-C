@@ -1,12 +1,28 @@
-import * as Parcel from '../models/parcelModel.js';
-import * as Hub from '../models/hubModel.js';
+import Parcel, { calculateCharge, generateTrackingId, NEXT_STATUS } from '../models/Parcel.js';
+import Hub from '../models/Hub.js';
+import Customer from '../models/Customer.js';
+
+function parcelJSON(p) {
+  const o = p.toObject ? p.toObject() : p;
+  return {
+    ...o,
+    id: o._id ?? o.id,
+    charge: o.charge,
+  };
+}
 
 // POST /api/v1/parcels — authenticated customer books a parcel.
 export async function bookParcel(req, res, next) {
   try {
     const { originHub, destinationCity, weightKg, serviceType } = req.body;
+    // Client-provided charge is deliberately ignored; the server calculates it.
 
-    const hub = await Hub.findByCity(originHub) || await Hub.findById(originHub);
+    // 1. Resolve and verify the origin hub (accept id, name or city).
+    const key = String(originHub);
+    const hub = await Hub.findOne({
+      $or: [{ _id: /^[a-f\d]{24}$/i.test(key) ? key : null }, { name: key }, { city: key }],
+    });
+
     if (!hub) {
       return res.status(400).json({
         success: false,
@@ -14,21 +30,37 @@ export async function bookParcel(req, res, next) {
       });
     }
 
-    const destHub = await Hub.findByCity(destinationCity);
-    if (destHub && destHub.city.toLowerCase() === hub.city.toLowerCase()) {
+    // 2. The hub must be operational.
+    if (!hub.isOperational) {
       return res.status(400).json({
         success: false,
-        error: { code: 400, message: 'destinationCity cannot be the same as the origin hub city' },
+        error: { code: 400, message: `Origin hub ${hub.name} is currently not operational` },
       });
     }
 
-    const parcel = await Parcel.create({
-      customerId: req.user.id,
-      originHub: hub.name,
-      destinationCity,
-      weightKg,
-      serviceType,
-    });
+    // 3. Server-side charge calculation.
+    const charge = calculateCharge(weightKg, serviceType);
+
+    // 4. Unique trackingId (retry on the rare collision).
+    let parcel;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        parcel = await Parcel.create({
+          trackingId: generateTrackingId(),
+          customerId: req.user.id,
+          originHubId: hub._id,
+          destinationCity,
+          weightKg,
+          serviceType,
+          charge,
+          status: 'booked',
+        });
+        break;
+      } catch (err) {
+        if (err.code === 11000 && err.keyPattern?.trackingId) continue; // collision, retry
+        throw err;
+      }
+    }
 
     res.status(201).json({
       success: true,
@@ -37,6 +69,7 @@ export async function bookParcel(req, res, next) {
         charge: parcel.charge,
         serviceType: parcel.serviceType,
         status: parcel.status,
+        originHub: { id: hub._id, name: hub.name, city: hub.city },
         message: 'Parcel booked. Save the trackingId to follow your shipment.',
       },
     });
@@ -45,20 +78,25 @@ export async function bookParcel(req, res, next) {
   }
 }
 
-// GET /api/v1/parcels/my — authenticated customer's parcels.
+// GET /api/v1/parcels/my — logged-in customer's parcels, newest first,
+// with the origin hub populated (name + city).
 export async function myParcels(req, res, next) {
   try {
-    const parcels = await Parcel.findByCustomer(req.user.id);
+    const parcels = await Parcel.find({ customerId: req.user.id })
+      .sort({ createdAt: -1 })
+      .populate('originHubId', 'name city')
+      .lean();
+
     res.status(200).json({ success: true, data: parcels });
   } catch (err) {
     next(err);
   }
 }
 
-// PATCH /api/v1/parcels/:id/cancel — owner cancels a BOOKED parcel.
+// PATCH /api/v1/parcels/:id/cancel — owner cancels a booked parcel.
 export async function cancelParcel(req, res, next) {
   try {
-    const parcel = await Parcel.findByTrackingId(req.params.id);
+    const parcel = await findParcel(req.params.id);
     if (!parcel) {
       return res.status(404).json({
         success: false,
@@ -66,34 +104,36 @@ export async function cancelParcel(req, res, next) {
       });
     }
 
-    if (String(parcel.customerId) !== String(req.user.id) && req.user.role !== 'agent') {
+    if (String(parcel.customerId) !== String(req.user.id) && req.user.role === 'customer') {
       return res.status(403).json({
         success: false,
         error: { code: 403, message: 'You can only cancel your own parcels' },
       });
     }
 
-    if (parcel.status !== 'BOOKED') {
-      return res.status(409).json({
+    if (parcel.status !== 'booked') {
+      return res.status(400).json({
         success: false,
         error: {
-          code: 409,
-          message: `Parcel in status ${parcel.status} can no longer be cancelled (only BOOKED parcels can)`,
+          code: 400,
+          message: `Only booked parcels can be cancelled (current status: ${parcel.status})`,
         },
       });
     }
 
-    const updated = await Parcel.update(req.params.id, { status: 'CANCELLED' });
-    res.status(200).json({ success: true, data: updated });
+    parcel.status = 'cancelled';
+    await parcel.save();
+
+    res.status(200).json({ success: true, data: parcelJSON(parcel) });
   } catch (err) {
     next(err);
   }
 }
 
-// PATCH /api/v1/parcels/:id/status — agent-only status transition.
+// PATCH /api/v1/parcels/:id/status — agent-only, immediate-next transitions only.
 export async function updateStatus(req, res, next) {
   try {
-    const parcel = await Parcel.findByTrackingId(req.params.id);
+    const parcel = await findParcel(req.params.id);
     if (!parcel) {
       return res.status(404).json({
         success: false,
@@ -101,12 +141,40 @@ export async function updateStatus(req, res, next) {
       });
     }
 
-    const updated = await Parcel.update(req.params.id, {
-      status: req.body.status,
-      updatedAt: new Date().toISOString(),
-    });
-    res.status(200).json({ success: true, data: updated });
+    const current = parcel.status;
+    const requested = req.body.status;
+
+    if (current === 'cancelled' || current === 'delivered') {
+      return res.status(400).json({
+        success: false,
+        error: { code: 400, message: `Parcel is already ${current}; no further transitions allowed` },
+      });
+    }
+
+    const allowed = NEXT_STATUS[current];
+    if (requested !== allowed) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 400,
+          message: `Invalid transition ${current} -> ${requested}. Only '${allowed}' is allowed from '${current}'.`,
+        },
+      });
+    }
+
+    parcel.status = requested;
+    await parcel.save();
+
+    res.status(200).json({ success: true, data: parcelJSON(parcel) });
   } catch (err) {
     next(err);
   }
+}
+
+async function findParcel(idOrTracking) {
+  const key = String(idOrTracking);
+  const q = /^[a-f\d]{24}$/i.test(key)
+    ? { _id: key }
+    : { trackingId: key };
+  return Parcel.findOne(q).populate('originHubId', 'name city');
 }

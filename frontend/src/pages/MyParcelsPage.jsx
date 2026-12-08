@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import ParcelCard from '../components/ParcelCard';
 
-const STATUSES = ['ALL', 'BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'];
+const STATUSES = ['ALL', 'booked', 'in-transit', 'out-for-delivery', 'delivered', 'cancelled'];
 
 export default function MyParcelsPage() {
   const { token, logout } = useAuth();
@@ -57,7 +57,7 @@ export default function MyParcelsPage() {
 
   const visibleParcels = useMemo(() => {
     if (filter === 'ALL') return parcels;
-    return parcels.filter((p) => String(p.status).toUpperCase() === filter);
+    return parcels.filter((p) => String(p.status).toLowerCase() === filter);
   }, [parcels, filter]);
 
   return (

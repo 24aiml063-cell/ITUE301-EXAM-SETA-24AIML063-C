@@ -163,6 +163,34 @@ The main bundle grew by ~0.8 kB because the dynamic-import runtime was added, bu
 
 Record at least one actual Mongoose validation (`400`) or duplicate-key (`409`) response here, including the tested endpoint and response summary.
 
+**Verified automatically (2026-12-08):**
+
+- `POST /api/v1/auth/register` with an existing email → **409** `{"success":false,"error":{"code":409,"message":"Duplicate value for email: 'priya3@test.com' already exists"}}`
+- `POST /api/v1/parcels` with `weightKg: 50` (max 30) → **400** `{"error":{"code":400,"message":"Parcel validation failed"}}`
+- `PATCH /api/v1/hubs/not-an-object-id` → **400** `{"error":{"code":400,"message":"Invalid value for _id: 'not-an-object-id'"}}` (CastError)
+- `POST /api/v1/parcels` from the non-operational Bengaluru Hub → **400** "Origin hub Bengaluru Hub is currently not operational"
+- Skipped transition `in-transit → delivered` → **400** "Invalid transition ... Only 'out-for-delivery' is allowed from 'in-transit'."
+
+**Saved parcel document (from MongoDB):**
+
+```json
+{
+  "_id": "6b17bf0a38f5d57bd199fc6f",
+  "trackingId": "SPEFPP5LI55FYB",
+  "customerId": "6b17bf0938f5d57bd199fc66",
+  "originHubId": { "_id": "6b17bef638f5d57bd199fc57", "name": "Mumbai Hub", "city": "Mumbai" },
+  "destinationCity": "Delhi",
+  "weightKg": 2,
+  "serviceType": "standard",
+  "charge": 90,
+  "status": "delivered",
+  "createdAt": "2026-12-08T08:25:46.906Z",
+  "updatedAt": "2026-12-08T08:25:48.228Z"
+}
+```
+
+Client-sent `charge: 9999` was ignored; the server stored 90 (50 + 20×2). The compound index `customerId_1_createdAt_-1` exists on the `parcels` collection (verified via `db.parcels.getIndexes()`), alongside the unique `trackingId` index.
+
 **Evidence:** TODO
 
 ### Task 5 – Cache response-time measurements

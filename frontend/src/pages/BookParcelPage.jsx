@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 
-const SERVICE_TYPES = ['STANDARD', 'EXPRESS'];
+const SERVICE_TYPES = ['standard', 'express'];
 
 export function calculateCharge(weightKg, serviceType) {
   const weight = Number(weightKg) || 0;
   let charge = 50 + 20 * weight;
-  if (String(serviceType).toUpperCase() === 'EXPRESS') charge *= 1.5;
+  if (String(serviceType).toLowerCase() === 'express') charge *= 1.5;
   return Math.round(charge);
 }
 
@@ -18,7 +18,7 @@ export default function BookParcelPage() {
     originHub: '',
     destinationCity: '',
     weightKg: '',
-    serviceType: 'STANDARD',
+    serviceType: 'standard',
   });
   const [error, setError] = useState('');
   const [booking, setBooking] = useState(null); // { trackingId, charge }
@@ -83,7 +83,7 @@ export default function BookParcelPage() {
         <div className="charge-box">
           <span>Estimated charge</span>
           <strong>₹{charge}</strong>
-          {String(form.serviceType).toUpperCase() === 'EXPRESS' && (
+          {String(form.serviceType).toLowerCase() === 'express' && (
             <small> (includes 1.5× express multiplier)</small>
           )}
         </div>

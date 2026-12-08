@@ -1,4 +1,4 @@
-import { SERVICE_TYPES, PARCEL_STATUSES } from '../models/parcelModel.js';
+import { SERVICE_TYPES, PARCEL_STATUSES, NEXT_STATUS } from '../models/Parcel.js';
 
 const CITY_RE = /^[A-Za-z][A-Za-z .'-]{1,49}$/;
 
@@ -16,11 +16,11 @@ export function validateParcel(req, res, next) {
   }
 
   const weight = Number(weightKg);
-  if (weightKg === undefined || weightKg === null || Number.isNaN(weight) || weight < 0.5 || weight > 100) {
-    errors.push('weightKg must be a number between 0.5 and 100');
+  if (weightKg === undefined || weightKg === null || Number.isNaN(weight) || weight < 0.1 || weight > 30) {
+    errors.push('weightKg must be a number between 0.1 and 30');
   }
 
-  if (!serviceType || !SERVICE_TYPES.includes(String(serviceType).toUpperCase())) {
+  if (!serviceType || !SERVICE_TYPES.includes(String(serviceType).toLowerCase())) {
     errors.push(`serviceType must be one of ${SERVICE_TYPES.join(', ')}`);
   }
 
@@ -31,7 +31,7 @@ export function validateParcel(req, res, next) {
     });
   }
 
-  req.body.serviceType = String(serviceType).toUpperCase();
+  req.body.serviceType = String(serviceType).toLowerCase();
   req.body.weightKg = weight;
   next();
 }
@@ -40,7 +40,7 @@ export function validateParcel(req, res, next) {
 export function validateStatusUpdate(req, res, next) {
   const { status } = req.body || {};
 
-  if (!status || !PARCEL_STATUSES.includes(String(status).toUpperCase())) {
+  if (!status || !PARCEL_STATUSES.includes(String(status).toLowerCase())) {
     return res.status(400).json({
       success: false,
       error: {
@@ -50,6 +50,21 @@ export function validateStatusUpdate(req, res, next) {
     });
   }
 
-  req.body.status = String(status).toUpperCase();
+  // Early check against the transition table (full check happens with the
+  // current status in the controller).
+  const requested = String(status).toLowerCase();
+  if (!Object.values(NEXT_STATUS).includes(requested)) {
+    return res.status(400).json({
+      success: false,
+      error: {
+        code: 400,
+        message: `'${requested}' cannot be set directly; allowed transitions: ${Object.entries(NEXT_STATUS)
+          .map(([from, to]) => `${from} -> ${to}`)
+          .join('; ')}`,
+      },
+    });
+  }
+
+  req.body.status = requested;
   next();
 }

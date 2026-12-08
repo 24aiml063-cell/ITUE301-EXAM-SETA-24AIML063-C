@@ -1,18 +1,17 @@
 const STATUS_COLORS = {
-  BOOKED: '#6c757d',
-  PICKED_UP: '#0d6efd',
-  IN_TRANSIT: '#6f42c1',
-  OUT_FOR_DELIVERY: '#fd7e14',
-  DELIVERED: '#198754',
-  CANCELLED: '#dc3545',
+  booked: '#6c757d',
+  'in-transit': '#0d6efd',
+  'out-for-delivery': '#fd7e14',
+  delivered: '#198754',
+  cancelled: '#dc3545',
 };
 
 function StatusBadge({ status }) {
-  const key = String(status).toUpperCase();
+  const key = String(status).toLowerCase();
   const color = STATUS_COLORS[key] || '#495057';
   return (
     <span className="status-badge" style={{ backgroundColor: color }}>
-      {key.replace(/_/g, ' ')}
+      {key.replace(/-/g, ' ')}
     </span>
   );
 }
@@ -26,8 +25,8 @@ export default function ParcelCard({
   charge,
   onCancel,
 }) {
-  const isExpress = String(serviceType).toUpperCase() === 'EXPRESS';
-  const cancellable = String(status).toUpperCase() === 'BOOKED';
+  const isExpress = String(serviceType).toLowerCase() === 'express';
+  const cancellable = String(status).toLowerCase() === 'booked';
 
   return (
     <div className="parcel-card">

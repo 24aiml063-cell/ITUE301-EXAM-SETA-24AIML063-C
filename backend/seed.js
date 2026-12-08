@@ -1,22 +1,35 @@
-import bcrypt from 'bcrypt';
-import * as User from './models/userModel.js';
+import Customer from './models/Customer.js';
+import Hub from './models/Hub.js';
 
-// Registration always assigns the customer role, so a seeded agent account is
-// the only way to obtain an agent login. In-memory only for Stage 2/3.
+// Seeds (idempotently) three hubs — one non-operational — and an agent
+// account, since self-registration only ever creates customers.
+
+const HUBS = [
+  { name: 'Mumbai Hub', city: 'Mumbai', pincode: '400001', isOperational: true },
+  { name: 'Delhi Hub', city: 'Delhi', pincode: '110001', isOperational: true },
+  { name: 'Bengaluru Hub', city: 'Bengaluru', pincode: '560001', isOperational: false },
+];
+
 const AGENT_EMAIL = process.env.AGENT_EMAIL || 'agent@swiftparcel.com';
 const AGENT_PASSWORD = process.env.AGENT_PASSWORD || 'agent123';
 
 export async function seed() {
-  const existing = await User.findByEmail(AGENT_EMAIL);
-  if (existing) return;
+  for (const hub of HUBS) {
+    const exists = await Hub.findOne({ name: hub.name });
+    if (!exists) {
+      await Hub.create(hub);
+      console.log(`Seeded hub: ${hub.name} (operational: ${hub.isOperational})`);
+    }
+  }
 
-  const passwordHash = await bcrypt.hash(AGENT_PASSWORD, 10);
-  await User.create({
-    name: 'Hub Agent',
-    email: AGENT_EMAIL,
-    passwordHash,
-    role: 'agent',
-  });
-
-  console.log(`Seeded agent account: ${AGENT_EMAIL} / ${AGENT_PASSWORD}`);
+  const agent = await Customer.findOne({ email: AGENT_EMAIL });
+  if (!agent) {
+    await Customer.create({
+      name: 'Hub Agent',
+      email: AGENT_EMAIL,
+      password: AGENT_PASSWORD,
+      role: 'agent',
+    });
+    console.log(`Seeded agent account: ${AGENT_EMAIL} / ${AGENT_PASSWORD}`);
+  }
 }
