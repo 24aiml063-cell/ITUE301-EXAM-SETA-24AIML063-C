@@ -41,6 +41,7 @@ export const api = {
   // Agent endpoints
   listHubs: (token) => request('/api/v1/hubs', { token }),
   updateHub: (token, id, patch) => request(`/api/v1/hubs/${id}`, { method: 'PATCH', token, body: patch }),
+  allParcels: (token) => request('/api/v1/parcels/all', { token }),
   updateParcelStatus: (token, id, status) =>
     request(`/api/v1/parcels/${id}/status`, { method: 'PATCH', token, body: { status } }),
 };

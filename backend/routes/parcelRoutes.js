@@ -5,6 +5,7 @@ import { validateParcel, validateStatusUpdate } from '../middleware/validateParc
 import {
   bookParcel,
   myParcels,
+  allParcels,
   cancelParcel,
   updateStatus,
 } from '../controllers/parcelController.js';
@@ -16,6 +17,7 @@ router.use(authGuard);
 
 router.post('/', validateParcel, bookParcel);
 router.get('/my', myParcels);
+router.get('/all', authorize('agent'), allParcels);
 router.patch('/:id/cancel', cancelParcel);
 router.patch('/:id/status', authorize('agent'), validateStatusUpdate, updateStatus);
 

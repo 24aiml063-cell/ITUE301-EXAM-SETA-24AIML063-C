@@ -110,7 +110,19 @@ export async function myParcels(req, res, next) {
   }
 }
 
-// PATCH /api/v1/parcels/:id/cancel — owner cancels a booked parcel.
+// GET /api/v1/parcels/all — agent sees every parcel, newest first.
+export async function allParcels(req, res, next) {
+  try {
+    const parcels = await Parcel.find({})
+      .sort({ createdAt: -1 })
+      .populate('originHubId', 'name city')
+      .populate('customerId', 'name email')
+      .lean();
+    res.status(200).json({ success: true, data: parcels });
+  } catch (err) {
+    next(err);
+  }
+}
 export async function cancelParcel(req, res, next) {
   try {
     const parcel = await findParcel(req.params.id);
