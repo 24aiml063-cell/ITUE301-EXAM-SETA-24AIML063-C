@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 
@@ -49,6 +49,9 @@ export default function AgentPanel() {
 
   // ── Active tab ──
   const [tab, setTab] = useState('parcels');  // 'parcels' | 'hubs'
+
+  // ── Search ──
+  const [search, setSearch] = useState('');
 
   // Load all parcels
   const loadParcels = async () => {
@@ -108,9 +111,16 @@ export default function AgentPanel() {
     }
   };
 
-  const visibleParcels = statusFilter === 'ALL'
-    ? parcels
-    : parcels.filter((p) => p.status === statusFilter);
+  const visibleParcels = useMemo(() => {
+    let result = statusFilter === 'ALL' ? parcels : parcels.filter((p) => p.status === statusFilter);
+    const q = search.trim().toLowerCase();
+    if (q) {
+      result = result.filter((p) =>
+        (p.trackingId ?? '').toLowerCase().includes(q)
+      );
+    }
+    return result;
+  }, [parcels, statusFilter, search]);
 
   // ── Summary counts ──
   const counts = ALL_STATUSES.slice(1).reduce((acc, s) => {
@@ -155,6 +165,21 @@ export default function AgentPanel() {
       {tab === 'parcels' && (
         <>
           <div className="filter-bar">
+            {/* Search by Tracking ID */}
+            <div className="search-bar">
+              <span className="search-icon">🔍</span>
+              <input
+                type="text"
+                placeholder="Search by Tracking ID…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="search-input"
+              />
+              {search && (
+                <button className="search-clear" onClick={() => setSearch('')} title="Clear">✕</button>
+              )}
+            </div>
+
             <label>
               Filter by status&nbsp;
               <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
@@ -171,7 +196,11 @@ export default function AgentPanel() {
           {parcelLoading && <p className="info">Loading parcels…</p>}
           {parcelError   && <p className="error">{parcelError}</p>}
           {!parcelLoading && visibleParcels.length === 0 && (
-            <p className="info">No parcels{statusFilter !== 'ALL' ? ` with status "${statusFilter}"` : ''}.</p>
+            <p className="info">
+              No parcels found
+              {search ? <> matching <strong>"{search}"</strong></> : ''}
+              {statusFilter !== 'ALL' ? <> with status <strong>"{statusFilter}"</strong></> : ''}.
+            </p>
           )}
 
           {visibleParcels.length > 0 && (
